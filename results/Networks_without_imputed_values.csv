@@ -1,0 +1,12 @@
+Market,Tier,Centrality,Out,In,Net
+Belacoba,Exporters,0.38981072946488904,6,3,3
+Jalpaiguri Sadar,Exporters,0.3882829904635375,5,3,2
+Moynaguri,Exporters,0.38743997093838245,5,3,2
+Dhupguri,Exporters,0.3839417783547794,5,2,3
+Mekhliganj,Intermediate,0.25629149222896264,7,7,0
+Alipurduar,Intermediate,0.24836481825692527,10,1,9
+Falakata,Intermediate,0.24034142001023018,9,1,8
+Dinhata,Takers,0.2647747957240138,4,7,-3
+Siliguri,Takers,0.2406865887345991,2,10,-8
+Karsiyang(Matigara),Takers,0.21275518202793148,2,9,-7
+Pundibari,Takers,0.203292868117332,1,10,-9

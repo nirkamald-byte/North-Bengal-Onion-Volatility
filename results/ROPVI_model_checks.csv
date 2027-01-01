@@ -1,0 +1,10 @@
+Statistic,Value,p-value
+"AIC, Normal",1408.7452428023173,
+"AIC, Student-t",1400.9291527597743,
+Likelihood ratio,9.81609004254301,0.0017299171603231958
+"Excess kurtosis, Normal residuals",1.1741467750546244,
+"Skewness, Normal residuals",1.0410686698690894,
+"Jarque-Bera, Normal residuals",64.2815611976605,1.1001105811681735e-14
+"Ljung-Box(10), Student-t residuals",10.639356086379738,0.38629669271324263
+"Ljung-Box(10), squared Student-t residuals",3.5793769162864804,0.9643341867894769
+"ARCH-LM(5), Student-t residuals",1.617060359459472,0.899178579336533

@@ -1,0 +1,56 @@
+Market 1,Market 2,Correlation
+Belacoba,Moynaguri,0.9663718553336342
+Dhupguri,Jalpaiguri Sadar,0.9571722808402694
+Jalpaiguri Sadar,Moynaguri,0.9450215612782478
+Dhupguri,Moynaguri,0.9386293562111768
+Belacoba,Dhupguri,0.9342146743730595
+Belacoba,Jalpaiguri Sadar,0.9337056600199907
+Alipurduar,Falakata,0.7423817282254433
+Karsiyang(Matigara),Siliguri,0.5477331972919138
+Dinhata,Mekhliganj,0.5330728881836387
+Dinhata,Pundibari,0.47134840252668364
+Falakata,Belacoba,0.4619660558196207
+Falakata,Jalpaiguri Sadar,0.459444582208474
+Falakata,Moynaguri,0.4539224075163317
+Falakata,Dhupguri,0.44642530188267193
+Alipurduar,Jalpaiguri Sadar,0.406069311745382
+Dinhata,Siliguri,0.400860635880883
+Alipurduar,Moynaguri,0.39831880836706524
+Alipurduar,Dhupguri,0.3956405664526791
+Dinhata,Belacoba,0.3902163336725507
+Alipurduar,Belacoba,0.3898063176843101
+Dinhata,Jalpaiguri Sadar,0.3874275548856308
+Mekhliganj,Jalpaiguri Sadar,0.38246136761883204
+Dinhata,Moynaguri,0.37688468521991847
+Mekhliganj,Dhupguri,0.37645852786481154
+Mekhliganj,Pundibari,0.37515598040012543
+Karsiyang(Matigara),Belacoba,0.3748554047029658
+Dinhata,Dhupguri,0.3747214421408182
+Karsiyang(Matigara),Moynaguri,0.37231540960067216
+Pundibari,Siliguri,0.36555798798787753
+Karsiyang(Matigara),Dhupguri,0.362680283780532
+Karsiyang(Matigara),Jalpaiguri Sadar,0.3577026462811315
+Siliguri,Moynaguri,0.3553850623852609
+Siliguri,Jalpaiguri Sadar,0.35247182181801995
+Mekhliganj,Belacoba,0.3505655274472408
+Siliguri,Belacoba,0.3486221652571843
+Siliguri,Dhupguri,0.34826708749918656
+Falakata,Pundibari,0.34495388041758873
+Mekhliganj,Siliguri,0.34029407505498827
+Pundibari,Belacoba,0.3353055791234402
+Mekhliganj,Moynaguri,0.3348435339161163
+Pundibari,Moynaguri,0.3252301559005733
+Pundibari,Dhupguri,0.32227547389609656
+Pundibari,Jalpaiguri Sadar,0.3143810088127464
+Pundibari,Karsiyang(Matigara),0.3092497909621449
+Alipurduar,Pundibari,0.3083242439820597
+Alipurduar,Dinhata,0.30624758012586306
+Alipurduar,Karsiyang(Matigara),0.30595652299850307
+Alipurduar,Siliguri,0.2982547909695355
+Falakata,Siliguri,0.2920002614390507
+Falakata,Karsiyang(Matigara),0.2908090498651331
+Falakata,Dinhata,0.2875141503110865
+Falakata,Mekhliganj,0.2695792542872541
+Dinhata,Karsiyang(Matigara),0.2616563835695901
+Mekhliganj,Karsiyang(Matigara),0.22749790280505436
+Alipurduar,Mekhliganj,0.21839916574261672

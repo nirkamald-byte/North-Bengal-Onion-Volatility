@@ -1,0 +1,9 @@
+Series,Dist,alpha+beta
+Full,normal,0.5578902227145761
+Full,t,0.6131720049749307
+Exporters,normal,0.9995079228435586
+Exporters,t,1.0
+Intermediate,normal,0.7439075813496078
+Intermediate,t,0.9011506790221826
+Takers,normal,0.7824714177043398
+Takers,t,0.8329322070205767

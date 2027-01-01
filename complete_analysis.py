@@ -1,615 +1,643 @@
-import pandas as pd
-df_returns = pd.read_excel('1. Onions_Returns_Data.xlsx', index_col=0)
-ropvi_series = df_returns.std(axis=1) 
-ropvi_df = ropvi_series.to_frame(name='ROPVI_11_markets')
-print("Successfully Calculated ROPVI (Standard Deviation) of 11 markets")
-print("-" * 60)
-print(ropvi_df.head())
-print("-" * 60)
-output_file = '2. ROPVI_All_Final_Index.xlsx'
-ropvi_df.to_excel(output_file)
-print(f"Success! Data saved to '{output_file}'")
-############################################################################
-import pandas as pd
-import matplotlib.pyplot as plt
+# Step 1: Libraries and Settings
+import contextlib
+import io
+import warnings
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.dates as mdates
-import datetime
-import warnings
-warnings.filterwarnings('ignore')
-print("="*60)
-print(" PHASE 3: CORRELATION & VOLATILITY VISUALIZATION")
-print("="*60)
-log_returns_df = pd.read_excel('1. Onions_Returns_Data.xlsx', index_col=0)
-ropvi_df = pd.read_excel('2. ROPVI_All_Final_Index.xlsx', index_col=0)
-ropvi_df.index = pd.to_datetime(ropvi_df.index)
-correlations = log_returns_df.corrwith(ropvi_df['ROPVI_11_markets']).sort_values(ascending=False)
-correlation_results = correlations.reset_index()
-correlation_results.columns = ['Market Name', 'Pearson Correlation with ROPVI']
-print("\nTable 2: Pearson Correlation of Market Log Returns with ROPVI")
-print("-" * 60)
-print(correlation_results.to_string(index=False))
-print("-" * 60)
-correlation_results.to_excel('3. Market_ROPVI_Correlations.xlsx', index=False)
-print("SUCCESS: Correlation table saved as '3. Market_ROPVI_Correlations.xlsx'")
-plt.figure(figsize=(12, 6))
-plt.plot(ropvi_df.index, ropvi_df['ROPVI_11_markets'], color='black', linewidth=1.5, label='ROPVI (Network Dispersion)')
-plt.title('Regional Onion Price Volatility Index (ROPVI) Over Time', fontsize=14, fontweight='bold')
-plt.xlabel('Date (Years)', fontsize=12)
-plt.ylabel('Volatility / Dispersion', fontsize=12)
-plt.legend(loc='upper right')
-plt.grid(True, linestyle='--', alpha=0.6)
-
-# ==========================================
-# STRICT X-AXIS FORMATTING (2021 - 2026)
-# ==========================================
-ax = plt.gca()
-ax.xaxis.set_major_locator(mdates.YearLocator())
-ax.xaxis.set_major_formatter(mdates.DateFormatter('%Y'))
-plt.xlim([datetime.date(2021, 1, 1), datetime.date(2026, 12, 31)])
-plt.tight_layout()
-plt.savefig('3. ROPVI_Volatility_Graph.png', dpi=300)
-print("SUCCESS: Volatility graph saved as '3. ROPVI_Volatility_Graph.png'")
-######################################################################################################################
-# ADF_Test
-import pandas as pd
-from statsmodels.tsa.stattools import adfuller
-import warnings
-warnings.filterwarnings('ignore')
-print("="*60)
-print(" PHASE 4.1: AUGMENTED DICKEY-FULLER (ADF) TEST")
-print("="*60)
-df = pd.read_excel('2. ROPVI_All_Final_Index.xlsx', index_col=0)
-ropvi_series = df['ROPVI_11_markets'].dropna()
-print("Running Augmented Dickey-Fuller Test on ROPVI...\n")
-adf_result = adfuller(ropvi_series, autolag='AIC')
-adf_statistic = adf_result[0]
-p_value = adf_result[1]
-critical_values = adf_result[4]
-print(f"ADF Statistic: {adf_statistic:.4f}")
-print(f"p-value:       {p_value:.4f}")
-print("-" * 30)
-print("Critical Values:")
-for key, value in critical_values.items():
-    print(f"   {key}: {value:.4f}")
-print("="*60)
-if p_value < 0.05:
-    print("CONCLUSION: p-value < 0.05. The ROPVI series is strictly stationary (I(0)).")
-    print("You may safely proceed to ARMA filtering.")
-else:
-    print("CONCLUSION: p-value > 0.05. The series has a unit root (non-stationary).")
-
-    # ARMA_Filter
-import pandas as pd
-import numpy as np
-from statsmodels.tsa.arima.model import ARIMA
-import warnings
-warnings.filterwarnings("ignore")
-print("="*60)
-print(" PHASE 4.2: ARMA MEAN FILTRATION")
-print("="*60)
-df = pd.read_excel('2. ROPVI_All_Final_Index.xlsx', index_col=0)
-ropvi = df['ROPVI_11_markets'].dropna()
-best_aic = np.inf
-best_order = None
-best_model_results = None
-print("Scanning for optimal (p,q) lags based on AIC...")
-for p in range(4):
-    for q in range(4):
-        if p == 0 and q == 0:
-            continue
-        try:
-            # We use order=(p, 0, q) because the series was proven stationary I(0) in Phase 4.1
-            model = ARIMA(ropvi, order=(p, 0, q))
-            results = model.fit()
-            
-            if results.aic < best_aic:
-                best_aic = results.aic
-                best_order = (p, 0, q)
-                best_model_results = results
-        except:
-            continue
-print(f"\n--- Optimal Model Found ---")
-print(f"Best ARMA Order: p={best_order[0]}, q={best_order[2]}")
-print(f"Lowest AIC Score: {best_aic:.4f}")
-residuals = best_model_results.resid
-residuals.name = 'Residuals_eps_t'
-residuals_df = residuals.to_frame()
-residuals_df.to_excel('4. ROPVI_Filtered_Residuals.xlsx')
-print("\n--- Success ---")
-print("CONCLUSION: Linear dependencies removed. The pure price shocks have been extracted.")
-print("File saved as: '4. ROPVI_Filtered_Residuals.xlsx'")
-print("\nModel Summary:")
-print(best_model_results.summary().tables[1])
-print("="*60)
-###############################################################################################################
-# LM_Test
-import pandas as pd
-from statsmodels.stats.diagnostic import het_arch
-import warnings
-warnings.filterwarnings('ignore')
-print("="*60)
-print(" PHASE 4.2 (Continued): ARCH-LM TEST FOR HETEROSKEDASTICITY")
-print("="*60)
-df = pd.read_excel('4. ROPVI_Filtered_Residuals.xlsx', index_col=0)
-residuals = df['Residuals_eps_t'].dropna()
-print("Running ARCH-LM Test on ARMA residuals...\n")
-lm_test = het_arch(residuals, nlags=4)
-lm_statistic = lm_test[0]
-lm_p_value   = lm_test[1]
-f_statistic  = lm_test[2]
-f_p_value    = lm_test[3]
-print(f"Lagrange Multiplier (LM) Statistic: {lm_statistic:.4f}")
-print(f"p-value (LM Test):                  {lm_p_value:.4f}")
-print("-" * 60)
-print(f"F-Statistic:                        {f_statistic:.4f}")
-print(f"p-value (F-Test):                   {f_p_value:.4f}")
-print("="*60)
-if lm_p_value < 0.05:
-    print("CONCLUSION: p-value < 0.05. Null hypothesis rejected.")
-    print("Significant volatility clustering (ARCH effects) detected.")
-    print("You are cleared to proceed to the GARCH/SVT modeling phase.")
-else:
-    print("CONCLUSION: p-value > 0.05. Fail to reject the null.")
-    print("No significant ARCH effects detected. A standard regression may be sufficient.")
-##############################################################################################################
-    #Asymmetric_GATE
-
-import pandas as pd
-import numpy as np
-from arch import arch_model
-import statsmodels.api as sm
-import warnings
-warnings.filterwarnings("ignore")
-print("--- Phase 2: Pre-Estimation Diagnostics & The Asymmetry Gate ---")
-df = pd.read_excel('4. ROPVI_Filtered_Residuals.xlsx', index_col=0)
-residuals = df['Residuals_eps_t'].dropna()
-print("\nFitting Baseline GARCH(1,1)...")
-am = arch_model(residuals, vol='Garch', p=1, q=1, rescale=False)
-garch_results = am.fit(disp='off') 
-print("\n--- Standard GARCH(1,1) Parameters ---")
-print(garch_results.summary().tables[1])
-#The Engle-Ng Sign Bias Test (The Gatekeeper)
-std_resid = garch_results.resid / garch_results.conditional_volatility
-sq_std_resid = std_resid ** 2
-shocks = garch_results.resid
-S_minus = (shocks < 0).astype(int)             
-S_minus_lag = S_minus.shift(1).dropna()         
-shocks_lag = shocks.shift(1).dropna()           
-sq_std_resid_current = sq_std_resid.iloc[1:]   
-X = pd.DataFrame({
-    'Sign_Bias': S_minus_lag,
-    'Neg_Size_Bias': S_minus_lag * shocks_lag,
-    'Pos_Size_Bias': (1 - S_minus_lag) * shocks_lag
-})
-X = sm.add_constant(X)
-engle_ng_model = sm.OLS(sq_std_resid_current, X)
-engle_ng_results = engle_ng_model.fit()
-print("\n--- Engle-Ng Sign Bias Joint Test ---")
-print(f"F-statistic: {engle_ng_results.fvalue:.4f}")
-print(f"Joint p-value: {engle_ng_results.f_pvalue:.4f}")
-print("\n--- Decision Logic ---")
-if engle_ng_results.f_pvalue > 0.05:
-    print("Result: Fail to reject the null hypothesis (p > 0.05).")
-    print("Conclusion: NO significant asymmetry (leverage effect) detected.")
-    print("Next Step: The 'Asymmetry Gate' remains closed. Standard GARCH(1,1) is sufficient.")
-else:
-    print("Result: Reject the null hypothesis (p < 0.05).")
-    print("Conclusion: Significant asymmetry DETECTED.")
-    print("Next Step: The 'Asymmetry Gate' is open. You MUST proceed to EGARCH or SVT models.")
-###################################################################################################################
-#Volatility Model Estimation (Normal vs. Student-t
-import pandas as pd
-from arch import arch_model
-import warnings
-warnings.filterwarnings("ignore")
-print("="*70)
-print(" PHASE 4.3: VOLATILITY SPECIFICATION & NETWORK EXTRACTION")
-print("="*70)
-# ---------------------------------------------------------
-# STEP 1: ROPVI Distribution & Persistence (IGARCH) Check
-# ---------------------------------------------------------
-print("--- Step 1: Volatility Model Estimation (Normal vs. Student-t) ---")
-df = pd.read_excel('4. ROPVI_Filtered_Residuals.xlsx', index_col=0)
-residuals = df['Residuals_eps_t'].dropna()
-print("Fitting GARCH(1,1) - Normal Distribution...")
-normal_model = arch_model(residuals, vol='Garch', p=1, q=1, dist='Normal', rescale=False)
-normal_results = normal_model.fit(disp='off')
-normal_aic = normal_results.aic
-persistence_n = normal_results.params['alpha[1]'] + normal_results.params['beta[1]']
-print("Fitting GARCH(1,1) - Student-t Distribution...")
-t_model = arch_model(residuals, vol='Garch', p=1, q=1, dist='studentst', rescale=False)
-t_results = t_model.fit(disp='off')
-t_aic = t_results.aic
-persistence_t = t_results.params['alpha[1]'] + t_results.params['beta[1]']
-print(f"\n1. Normal GARCH(1,1) AIC:     {normal_aic:.4f}")
-print(f"2. Student-t GARCH(1,1) AIC:  {t_aic:.4f}")
-if t_aic < normal_aic:
-    print("\n-> Student-t Distribution selected (Lower AIC)")
-    best_results = t_results
-    best_persistence = persistence_t
-    optimal_dist = 'studentst'
-else:
-    print("\n-> Normal Distribution selected (Lower AIC)")
-    best_results = normal_results
-    best_persistence = persistence_n
-    optimal_dist = 'Normal'
-print(f"Optimal Model Persistence (Alpha + Beta): {best_persistence:.4f}")
-if best_persistence >= 0.99:
-    print("Warning: Persistence is near 1.0. IGARCH specification required.")
-else:
-    print("CONCLUSION: Persistence is well below 1.0. Shocks are temporary.")
-    print("IGARCH is formally rejected. Mean-reversion confirmed.")
-print("\nFinal Optimal Model Parameters:")
-print(best_results.summary().tables[1])
-# ---------------------------------------------------------
-# STEP 2: Univariate GARCH Extraction for All Markets
-# ---------------------------------------------------------
-print("\n--- Step 2: Univariate GARCH Extraction (All Markets) ---")
-df_returns = pd.read_excel('1. Onions_Returns_Data.xlsx', index_col=0)
-std_residuals_df = pd.DataFrame(index=df_returns.index)
-print(f"Estimating AR(1)-GARCH(1,1)-{optimal_dist} for each APMC market...")
-for market_name in df_returns.columns:
-    market_data = df_returns[market_name].dropna()
-    try:
-        model = arch_model(market_data, mean='AR', lags=1, vol='Garch', p=1, q=1, dist=optimal_dist, rescale=False)
-        results = model.fit(disp='off') 
-        std_resid = results.resid / results.conditional_volatility
-        std_residuals_df[market_name] = std_resid
-        print(f"[\u2713] Extracted: {market_name}")
-    except Exception as e:
-        print(f"[X] Failed {market_name}: {e}")
-std_residuals_df = std_residuals_df.dropna()
-output_file = '5. All_Markets_Std_Residuals.xlsx'
-std_residuals_df.to_excel(output_file)
-print(f"\nSUCCESS: Network standardized residuals saved as '{output_file}'")
-print("="*70)
-##########################################################################################################
-#Eigenvector Centrality
-
-import pandas as pd
+import matplotlib.patches as mpatches
+import matplotlib.pyplot as plt
 import networkx as nx
-import warnings
-warnings.filterwarnings("ignore")
-print("="*70)
-print(" PHASE 4.4: VOLATILITY NETWORK & EIGENVECTOR CENTRALITY")
-print("="*70)
-try:
-    df_std_resid = pd.read_excel('5. All_Markets_Std_Residuals.xlsx', index_col=0)
-except FileNotFoundError:
-    print("[Error] '5. All_Markets_Std_Residuals.xlsx' not found. Please run Phase 4.3 first.")
-    exit()
-print("Constructing the Volatility Spillover Network...")
-corr_matrix = df_std_resid.corr()
-G = nx.Graph()
-for market in corr_matrix.columns:
-    G.add_node(market)
-threshold = 0.15 
-for i in range(len(corr_matrix.columns)):
-    for j in range(i+1, len(corr_matrix.columns)):
-        market1 = corr_matrix.columns[i]
-        market2 = corr_matrix.columns[j]
-        weight = abs(corr_matrix.iloc[i, j])
-        
-        if weight > threshold:
-            G.add_edge(market1, market2, weight=weight)
-try:
-    centrality = nx.eigenvector_centrality(G, weight='weight', max_iter=1000)
-    
-    # Sort the markets from most influential (Hubs) to least influential (Periphery)
-    sorted_hubs = sorted(centrality.items(), key=lambda x: x[1], reverse=True)
-    
-    print("\n--- Regional Volatility Hubs (Eigenvector Centrality Rankings) ---")
-    print(f"{'Rank':<5} | {'APMC Market':<25} | {'Centrality Score':<15}")
-    print("-" * 55)
-    
-    for i, (market, score) in enumerate(sorted_hubs):
-        print(f"{i+1:<5} | {market:<25} | {score:.4f}")
-        
-    print("\n--- Network Conclusion ---")
-    primary_hub = sorted_hubs[0][0]
-    secondary_hub = sorted_hubs[1][0]
-    
-    print(f"The dominant volatility hub is {primary_hub}, followed by {secondary_hub}.")
-    print(f"Policy Insight: Price shocks originating in {primary_hub} have the highest mathematical probability of infecting the entire regional supply chain.")
-
-    # 4. Export the Edgelist for the Final Spatial Map (Phase 4.7)
-    nx.write_edgelist(G, "6. Network_Edgelist.csv", delimiter=",", data=['weight'])
-    print("\nSUCCESS: Network topology saved as '6. Network_Edgelist.csv' for geographic mapping.")
-
-except nx.PowerIterationFailedConvergence:
-    print("\n[Error] The network calculation failed to converge. Try lowering the threshold slightly.")
-
-print("="*70)
-###################################################################################################################
-import pandas as pd
-import numpy as np
-from statsmodels.tsa.stattools import grangercausalitytests
-import warnings
-warnings.filterwarnings('ignore')
-print("Loading '1. Onions_Returns_Data.xlsx'...")
-df = pd.read_excel('1. Onions_Returns_Data.xlsx', index_col=0)
-df.index = pd.to_datetime(df.index, dayfirst=True)
-df = df.dropna(how='all').fillna(0)
-markets = df.columns.tolist()
-max_lag = 2  # Testing up to 2 weeks of lag
-p_value_matrix = pd.DataFrame(index=markets, columns=markets)
-print(f"\nRunning Pairwise Granger Causality Tests (Max Lags = {max_lag})...")
-for target in markets:
-    for source in markets:
-        if target == source:
-            p_value_matrix.loc[source, target] = np.nan
-            continue
-        data = df[[target, source]]
-        
-        try:
-            # Run the test
-            gc_res = grangercausalitytests(data, maxlag=max_lag, verbose=False)
-            # Extract the p-value for the SSR F-test at the optimal lag (usually lag 1 or 2)
-            # We take the minimum p-value across the tested lags to capture any significant causality
-            p_vals = [round(gc_res[lag+1][0]['ssr_ftest'][1], 4) for lag in range(max_lag)]
-            best_p_val = min(p_vals)
-            p_value_matrix.loc[source, target] = best_p_val
-        except Exception as e:
-            p_value_matrix.loc[source, target] = np.nan
-causality_matrix = (p_value_matrix < 0.05).astype(int)
-out_degree = causality_matrix.sum(axis=1)
-in_degree = causality_matrix.sum(axis=0)
-summary_df = pd.DataFrame({
-    'Out-Degree (Shocks Exported)': out_degree,
-    'In-Degree (Shocks Received)': in_degree
-}).sort_values(by='Out-Degree (Shocks Exported)', ascending=False)
-p_value_matrix.to_csv('Granger_PValue_Matrix.csv')
-summary_df.to_csv('Granger_Causality_Summary.csv')
-print("\n--- GRANGER CAUSALITY SUMMARY ---")
-print(summary_df.to_string())
-print("\n[SUCCESS] Matrices saved as 'Granger_PValue_Matrix.csv' and 'Granger_Causality_Summary.csv'.")
-########################################################################################################################
-import warnings
 import numpy as np
 import pandas as pd
-from scipy import stats
+import statsmodels.api as sm
 from arch import arch_model
-import matplotlib.pyplot as plt
-import matplotlib.dates as mdates
+from scipy import stats
+from scipy.cluster.hierarchy import fcluster, linkage
+from scipy.special import gammaln
+from sklearn.experimental import enable_iterative_imputer
+from sklearn.impute import IterativeImputer
+from sklearn.linear_model import BayesianRidge
+from sklearn.metrics import silhouette_score
+from statsmodels.stats.diagnostic import acorr_ljungbox, het_arch
+from statsmodels.stats.multitest import multipletests
+from statsmodels.tsa.arima.model import ARIMA
+from statsmodels.tsa.stattools import adfuller, grangercausalitytests
+
 warnings.filterwarnings("ignore")
-# ---------------------------------------------------------------------------
-# 0. CONFIGURATION & CLASSIFICATIONS
-# ---------------------------------------------------------------------------
-EXCEL_PATH = "1. Onions_Returns_Data.xlsx"
-PRIMARY_EXPORTERS = [
-    "Jalpaiguri Sadar APMC",
-    "Belacoba APMC",
-    "Moynaguri APMC",
-    "Dhupguri APMC",
-]
-INTERMEDIATE_HUBS = [
-    "Alipurduar APMC",
-    "Mekhliganj APMC",
-    "Falakata APMC",
-]
-PRICE_TAKERS = [
-    "Dinhata APMC",
-    "Pundibari APMC",
-    "Karsiyang(Matigara) APMC",
-    "Siliguri APMC",
-]
+pd.set_option("display.width", 250, "display.max_columns", 40)
 
-ALL_MARKETS = PRIMARY_EXPORTERS + INTERMEDIATE_HUBS + PRICE_TAKERS
+ROOT = Path(__file__).resolve().parent
+RAW_FILE = ROOT / "data" / "Clean_Data_without_removing_market.xlsx"
+OUT = ROOT / "results"
+OUT.mkdir(exist_ok=True)
 
-MARKET_GROUPS = {
-    "ROPVI-Full (All Markets)": ALL_MARKETS,
-    "ROPVI-Exporters (Primary Hubs)": PRIMARY_EXPORTERS,
-    "ROPVI-Intermediate (Transit Hubs)": INTERMEDIATE_HUBS,
-    "ROPVI-Takers (Peripheral Sinks)": PRICE_TAKERS,
-}
+MAX_MISSING = 0.35
+MAX_INTERPOLATE = 2
+IMPUTE_SEED = 42
+N_TRAIN = 216
+CUTOFF = 0.15
+GRANGER_LAG = 2
+IGARCH_LIMIT = 0.999
+BREAK_DATE = "2023-04-23"
+BOOTSTRAP = 1999
+TRIM = 0.15
+SEED = 2026
 
-TEST_SIZE = 0.20         # 20% Out-of-sample
-REFIT_EVERY = 1          # Fully expanding rolling window
-GARCH_SCALE = 100        # Scale for optimizer stability
-OUTPUT_DIR = "."
+TIERS = {"Exporters": ["Belacoba", "Dhupguri", "Moynaguri", "Jalpaiguri Sadar"],
+         "Intermediate": ["Alipurduar", "Mekhliganj", "Falakata"],
+         "Takers": ["Karsiyang(Matigara)", "Pundibari", "Dinhata", "Siliguri"]}
+TIER_OF = {m: t for t, members in TIERS.items() for m in members}
 
-# ---------------------------------------------------------------------------
-# 1. DATA LOADING & ROPVI CONSTRUCTION
-# ---------------------------------------------------------------------------
-def load_and_compute_ropvi(path, groups):
-    print("Loading data and computing ROPVI indices...")
-    df = pd.read_excel(path, index_col=0)
-    df.index = pd.to_datetime(df.index, dayfirst=True, errors='coerce')
-    df = df.dropna(how='all').apply(pd.to_numeric, errors="coerce").dropna(how="any")
-    ropvi_series = {}
-    for group_name, markets in groups.items():
-        sub = df[markets]
-        rbar_t = sub.mean(axis=1)
-        # Cross-sectional sample standard deviation formula
-        sq_dev = sub.sub(rbar_t, axis=0) ** 2
-        ropvi_t = np.sqrt(sq_dev.sum(axis=1) / (len(markets) - 1))
-        ropvi_series[group_name] = ropvi_t
-    return pd.DataFrame(ropvi_series)
 
-# ---------------------------------------------------------------------------
-# 2. ROLLING GARCH(1,1) FORECASTS
-# ---------------------------------------------------------------------------
-def rolling_garch_forecast(series, test_size, dist, scale=100.0):
-    series = series.dropna()
-    n = len(series)
-    n_test = int(np.ceil(n * test_size))
-    n_train = n - n_test 
-    scaled = series.values * scale
-    forecasts = np.empty(n_test)
-    fitted_res = None
-    for i in range(n_test):
-        train_data = scaled[:n_train + i]
-        if i == 0 or fitted_res is None:
-            model = arch_model(train_data, mean="Constant", vol="GARCH", p=1, q=1, dist=dist)
-            fitted_res = model.fit(disp="off", show_warning=False)
-        else:
-            # Efficient refit using previous parameters as starting values
-            fitted_res = arch_model(train_data, mean="Constant", vol="GARCH", p=1, q=1, dist=dist).fix(fitted_res.params)
-        
-        fcast = fitted_res.forecast(horizon=1, reindex=False)
-        forecasts[i] = np.sqrt(fcast.variance.values[-1, 0]) / scale
+# Step 2: Common Functions
+def save(table, name, index=True, digits=4):
+    table.to_csv(OUT / f"{name}.csv", index=index)
+    print(f"\n{name}\n{table.round(digits).to_string(index=index)}")
 
-    actuals = series.values[n_train:n_train + n_test]
-    dates = series.index[n_train:n_train + n_test]
-    return forecasts, actuals, dates
 
-# ---------------------------------------------------------------------------
-# 3. FORECAST ACCURACY METRICS
-# ---------------------------------------------------------------------------
-def rmse(actual, forecast):
-    return float(np.sqrt(np.mean((actual - forecast) ** 2)))
-def mae(actual, forecast):
-    return float(np.mean(np.abs(actual - forecast)))
-def diebold_mariano(actual, f1, f2, h=1):
-    e1 = actual - f1
-    e2 = actual - f2
+def fit_garch(y, dist, last_obs=None):
+    model = arch_model(y, mean="AR", lags=1, vol="GARCH", p=1, q=1, dist=dist, rescale=False)
+    return model.fit(disp="off", cov_type="robust", last_obs=last_obs, options={"maxiter": 3000})
+
+
+def engle_ng(shocks, sigma):
+    z2 = (shocks / sigma) ** 2
+    lag = shocks.shift(1)
+    negative = (lag < 0).astype(float)
+    X = pd.DataFrame({"Sign bias": negative,
+                      "Negative size": negative * lag,
+                      "Positive size": (1 - negative) * lag}).iloc[1:]
+    return sm.OLS(z2.iloc[1:], sm.add_constant(X)).fit()
+
+
+def market_residuals(x):
+    return pd.DataFrame({m: fit_garch(x[m], "t").std_resid for m in x}).dropna()
+
+
+def comovement_network(z):
+    C = z.corr().abs()
+    G = nx.Graph()
+    G.add_nodes_from(C.columns)
+    for i, a in enumerate(C.columns):
+        for b in C.columns[i + 1:]:
+            if C.loc[a, b] > CUTOFF:
+                G.add_edge(a, b, weight=C.loc[a, b])
+    centrality = nx.eigenvector_centrality(G, weight="weight", max_iter=2000)
+    return G, pd.Series(centrality)
+
+
+def granger_network(x):
+    rows = []
+    with contextlib.redirect_stdout(io.StringIO()):
+        for source in x:
+            for target in x:
+                if source != target:
+                    test = grangercausalitytests(x[[target, source]], maxlag=[GRANGER_LAG])
+                    rows.append([source, target, test[GRANGER_LAG][0]["ssr_ftest"][1]])
+    return adjust(rows)
+
+
+def adjust(rows):
+    tests = pd.DataFrame(rows, columns=["Source", "Target", "p"])
+    tests["Significant"], tests["p_BH"] = multipletests(tests["p"], alpha=0.05, method="fdr_bh")[:2]
+    return tests
+
+
+def degrees(tests, markets):
+    links = tests[tests["Significant"]]
+    out = links.groupby("Source").size().reindex(markets, fill_value=0)
+    inn = links.groupby("Target").size().reindex(markets, fill_value=0)
+    return pd.DataFrame({"Out": out, "In": inn, "Net": out - inn})
+
+
+def network_table(x):
+    centrality = comovement_network(market_residuals(x))[1]
+    tests = granger_network(x)
+    table = degrees(tests, x.columns)
+    table.insert(0, "Centrality", centrality)
+    table.insert(0, "Tier", pd.Series(TIER_OF))
+    return table.sort_values("Centrality", ascending=False), int(tests["Significant"].sum())
+
+
+def dm_hln(e1, e2):
     d = e1 ** 2 - e2 ** 2
     T = len(d)
-    d_bar = d.mean()
-    gamma0 = np.sum((d - d_bar) ** 2) / T
-    var_d = max(gamma0, 1e-12)
-    dm_stat = d_bar / np.sqrt(var_d / T)
-    p_value = 2 * (1 - stats.norm.cdf(np.abs(dm_stat)))
-    return float(dm_stat), float(p_value)
+    statistic = d.mean() / np.sqrt(d.var(ddof=0) / T) * np.sqrt((T - 1) / T)
+    return statistic, 2 * stats.t.sf(abs(statistic), T - 1)
 
-# ---------------------------------------------------------------------------
-# 4. CHARTING & VISUALIZATION
-# ---------------------------------------------------------------------------
-def plot_forecasts(all_plot_data):
-    print("Generating Forecast Visualizations...")
-    fig, axes = plt.subplots(2, 2, figsize=(16, 10))
-    fig.suptitle('Out-of-Sample Volatility Forecasts across Market Tiers', fontsize=16, fontweight='bold', y=0.95)
-    axes = axes.flatten()
-    for idx, (group_name, data) in enumerate(all_plot_data.items()):
-        ax = axes[idx]
-        dates = data['dates']  
-        ax.plot(dates, data['actual'], label='Actual Realized ROPVI', color='black', linewidth=1.5, alpha=0.7)
-        ax.plot(dates, data['normal'], label='Normal GARCH Forecast', color='#1f77b4', linestyle='--', linewidth=1.5)
-        ax.plot(dates, data['student_t'], label='Student-t GARCH Forecast', color='#d62728', linestyle=':', linewidth=2)    
-        ax.set_title(group_name, fontsize=12, fontweight='bold')
-        ax.set_ylabel('Volatility')
-        ax.xaxis.set_major_formatter(mdates.DateFormatter('%b %Y'))
-        ax.tick_params(axis='x', rotation=30)
-        ax.grid(True, linestyle='--', alpha=0.5)
-        if idx == 0:
-            ax.legend(loc='upper left', frameon=True)       
-    plt.tight_layout(rect=[0, 0, 1, 0.93])
-    plt.savefig(f"{OUTPUT_DIR}/Forecast_Tiers_Visualization.png", dpi=300)
-    print(f"Chart saved to {OUTPUT_DIR}/Forecast_Tiers_Visualization.png")
 
-# ---------------------------------------------------------------------------
-# 5. MAIN PIPELINE
-# ---------------------------------------------------------------------------
-def run_pipeline():
-    ropvi_df = load_and_compute_ropvi(EXCEL_PATH, MARKET_GROUPS)
-    
-    summary_rows = []
-    all_plot_data = {}
+def rmse(e):
+    return np.sqrt(np.mean(e ** 2))
 
-    for group_name in MARKET_GROUPS.keys():
-        print(f"\nProcessing: {group_name}")
-        series = ropvi_df[group_name]
-        
-        f_norm, actual, dates = rolling_garch_forecast(series, TEST_SIZE, dist="normal", scale=GARCH_SCALE)
-        f_t, _, _ = rolling_garch_forecast(series, TEST_SIZE, dist="t", scale=GARCH_SCALE)
-        rmse_n, mae_n = rmse(actual, f_norm), mae(actual, f_norm)
-        rmse_t, mae_t = rmse(actual, f_t), mae(actual, f_t)
-        dm_stat, dm_p = diebold_mariano(actual, f_norm, f_t)
-        all_plot_data[group_name] = {
-            'dates': dates, 'actual': actual, 'normal': f_norm, 'student_t': f_t
-        }
-        print(f"{'-'*60}\nModel Specification{'':<15}RMSE{'':<10}MAE")
-        print(f"{'-'*60}")
-        print(f"Normal GARCH(1,1){'':<17}{rmse_n:.6f}    {mae_n:.6f}")
-        print(f"Student-t GARCH(1,1){'':<14}{rmse_t:.6f}    {mae_t:.6f}")
-        print(f"{'-'*60}")
-        print(f"DM-Statistic: {dm_stat:.4f} (p-value: {dm_p:.4f})\n")
-        summary_rows.append({
-            "Market Tier": group_name,
-            "RMSE (Normal)": rmse_n,
-            "MAE (Normal)": mae_n,
-            "RMSE (Student-t)": rmse_t,
-            "MAE (Student-t)": mae_t,
-            "DM-Stat": dm_stat,
-            "DM p-value": dm_p
-        })
-    summary_df = pd.DataFrame(summary_rows)
-    summary_df.to_csv(f"{OUTPUT_DIR}/Forecast_Evaluation_Tiers.csv", index=False)
-    print("Metrics saved to Forecast_Evaluation_Tiers.csv")
-    plot_forecasts(all_plot_data)
 
-if __name__ == "__main__":
-    run_pipeline()
-##############################################################################################################
-    import pandas as pd
-import numpy as np
-import matplotlib.pyplot as plt
-import networkx as nx
-import warnings
-warnings.filterwarnings('ignore')
+def fixed_forecast(y, dist):
+    f = fit_garch(y, dist, last_obs=N_TRAIN).forecast(horizon=1, start=N_TRAIN - 1, reindex=False)
+    return np.sqrt(f.variance["h.1"].values[:-1]), f.mean["h.1"].values[:-1]
 
-# =====================================================================
-# FIGURE 1: Directional Degree Bar Chart (Out-Degree vs In-Degree)
-# =====================================================================
-print("Generating Figure 1: In-Degree vs Out-Degree Bar Chart...")
-df_summary = pd.read_csv('Granger_Causality_Summary.csv', index_col=0)
-cleaned_index = [name.replace(" APMC", "") for name in df_summary.index]
-x = np.arange(len(cleaned_index))
-width = 0.35
+
+def longest_run(flags):
+    best = current = 0
+    for flag in flags:
+        current = current + 1 if flag else 0
+        best = max(best, current)
+    return best
+
+
+# Step 3: Load the Raw Daily Prices
+raw = pd.read_excel(RAW_FILE).drop(columns=["Sl. No."])
+raw["Dates"] = pd.to_datetime(raw["Dates"], format="%d-%m-%Y")
+raw = raw.set_index("Dates").sort_index()
+raw.columns = [c.split(" - ", 1)[-1].replace(" APMC", "") for c in raw.columns]
+print(f"Daily prices: {raw.shape[0]} days, {raw.shape[1]} markets")
+
+
+# Step 4: Weekly Mean Prices
+weekly = raw.resample("W-SUN").mean()
+missing = weekly.isna()
+print(f"Weekly prices: {len(weekly)} weeks, {weekly.index[0].date()} to {weekly.index[-1].date()}")
+
+
+# Step 5: Remove Markets with More than 35% Missing Weeks
+MARKETS = list(weekly.columns[missing.mean() <= MAX_MISSING])
+retained = weekly[MARKETS]
+print(f"Removed: {', '.join(c for c in weekly if c not in MARKETS)}")
+print(f"Retained: {', '.join(MARKETS)}")
+
+
+# Step 6: Linear Interpolation of Up to Two Weeks in Each Gap
+interpolated = retained.interpolate(method="linear", limit=MAX_INTERPOLATE)
+
+
+# Step 7: MICE Imputation of the Remaining Missing Prices
+imputer = IterativeImputer(estimator=BayesianRidge(), random_state=IMPUTE_SEED, max_iter=10)
+prices = pd.DataFrame(imputer.fit_transform(interpolated), columns=MARKETS, index=weekly.index).round(2)
+prices.to_csv(OUT / "Weekly_prices_after_imputation.csv")
+filled = pd.DataFrame({"Missing weeks": retained.isna().sum(),
+                       "Filled by interpolation": retained.isna().sum() - interpolated.isna().sum(),
+                       "Filled by MICE": interpolated.isna().sum(),
+                       "Still missing": prices.isna().sum()})
+filled.loc["Total"] = filled.sum()
+save(filled.rename_axis("Market"), "Imputation_summary")
+
+
+# Step 8: Weekly Log Returns
+np.log(prices).diff().iloc[2:].to_csv(OUT / "Weekly_log_returns.csv", float_format="%.16g")
+returns = pd.read_csv(OUT / "Weekly_log_returns.csv", index_col=0, parse_dates=True, float_precision="round_trip")
+returns_pct = 100 * returns
+print(f"Weekly returns: {len(returns)} weeks, {returns.index[0].date()} to {returns.index[-1].date()}")
+
+
+# Step 9: Missing Data and Zero Returns (Table B1)
+table_b1 = pd.DataFrame({"Missing weeks": missing.sum(), "Missing (%)": 100 * missing.mean()})
+table_b1["Zero returns (%)"] = 100 * (returns == 0).mean()
+table_b1["Longest zero run (weeks)"] = pd.Series({m: longest_run(returns[m] == 0) for m in MARKETS})
+table_b1["Retained"] = table_b1.index.isin(MARKETS)
+table_b1 = table_b1.sort_values("Retained", ascending=False, kind="stable")
+save(table_b1, "Table_B1_missing_and_zero", digits=1)
+
+
+# Step 10: Check of the Zero Returns against the Daily Records
+rows = []
+for m in ["Karsiyang(Matigara)", "Siliguri"]:
+    zero_weeks = returns.index[returns[m] == 0]
+    daily = raw[m].dropna()
+    count = daily.resample("W").count().reindex(zero_weeks, fill_value=0)
+    distinct = daily.resample("W").nunique().reindex(zero_weeks, fill_value=0)
+    rows.append([m, len(zero_weeks), (count == 0).sum(), (distinct == 1).sum(), count[count > 0].mean()])
+save(pd.DataFrame(rows, columns=["Market", "Zero weeks", "No reported price", "Same price on every reported day",
+                                 "Reported days per week"]), "Zero_return_check", index=False, digits=1)
+
+
+# Step 11: Regional Onion Price Volatility Index (ROPVI)
+ropvi = returns.std(axis=1, ddof=1).rename("ROPVI")
+GROUPS = {"Full": MARKETS, **TIERS}
+ropvi_pct = pd.DataFrame({k: returns_pct[v].std(axis=1, ddof=1) for k, v in GROUPS.items()})
+ropvi.to_csv(OUT / "ROPVI_index.csv")
+ropvi_pct.to_csv(OUT / "ROPVI_tiers_percent.csv")
+
+
+# Step 12: ROPVI over Time (Figure 2)
 fig, ax = plt.subplots(figsize=(12, 6))
-rects1 = ax.bar(x - width/2, df_summary['Out-Degree (Shocks Exported)'], width, label='Out-Degree (Exported)', color='#d73027', edgecolor='black')
-rects2 = ax.bar(x + width/2, df_summary['In-Degree (Shocks Received)'], width, label='In-Degree (Received)', color='#4575b4', edgecolor='black')
-ax.set_ylabel('Number of Markets Influenced / Received From', fontsize=12, fontweight='bold')
-ax.set_title('Granger Causality: Volatility Spillovers by Market (In vs. Out Degree)', fontsize=14, fontweight='bold')
-ax.set_xticks(x)
-ax.set_xticklabels(cleaned_index, rotation=45, ha='right', fontsize=11)
-ax.legend(fontsize=11)
-ax.yaxis.grid(True, linestyle='--', alpha=0.7)
-plt.tight_layout()
-plt.savefig('Figure_1_Degree_BarChart.png', dpi=300)
-plt.close()
-print(" -> Saved as 'Figure_1_Degree_BarChart.png'")
+ax.plot(ropvi_pct.index, ropvi_pct["Full"], color="black", linewidth=1.5)
+ax.set_title("Regional Onion Price Volatility Index (ROPVI) Over Time", fontsize=16, fontweight="bold")
+ax.set_xlabel("Year", fontsize=14)
+ax.set_ylabel("ROPVI (per cent)", fontsize=14)
+ax.tick_params(labelsize=13)
+ax.xaxis.set_major_locator(mdates.YearLocator())
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+ax.set_xlim(pd.Timestamp("2021-01-01"), pd.Timestamp("2026-06-30"))
+ax.set_ylim(0, 20)
+ax.grid(True, linestyle="--", alpha=0.5)
+fig.tight_layout()
+fig.savefig(OUT / "Figure2_ROPVI.png", dpi=300)
+plt.close(fig)
 
-# =====================================================================
-# FIGURE 2: Directed Spillover Network Graph
-# =====================================================================
-print("Generating Figure 2: Directed Spillover Network Graph...")
-df_pvals = pd.read_csv('Granger_PValue_Matrix.csv', index_col=0)
+
+# Step 13: Correlation between Market Returns and ROPVI (Table 2)
+table_2 = returns.corrwith(ropvi).sort_values(ascending=False).to_frame("Correlation")
+save(table_2, "Table_2_correlation_with_ROPVI")
+
+
+# Step 14: Pre-Estimation Diagnostics of ROPVI (Table 3)
+y = ropvi_pct["Full"]
+jb = stats.jarque_bera(y)
+adf = adfuller(y, autolag="AIC")
+lb = acorr_ljungbox(y, lags=[10])
+lm = het_arch(y - y.mean(), nlags=5)
+table_3 = pd.DataFrame([["Mean", y.mean(), np.nan],
+                        ["Standard deviation", y.std(), np.nan],
+                        ["Skewness", stats.skew(y), np.nan],
+                        ["Excess kurtosis", stats.kurtosis(y), np.nan],
+                        ["Jarque-Bera", jb.statistic, jb.pvalue],
+                        ["ADF", adf[0], adf[1]],
+                        ["Ljung-Box Q(10)", lb["lb_stat"].iloc[0], lb["lb_pvalue"].iloc[0]],
+                        ["ARCH-LM(5)", lm[0], lm[1]]], columns=["Statistic", "Value", "p-value"])
+save(table_3, "Table_3_pre_estimation_diagnostics", index=False)
+
+
+# Step 15: ARMA Mean Filter
+orders = [(p, q) for p in range(4) for q in range(4) if p + q > 0]
+arma_aic = pd.DataFrame([[p, q, ARIMA(ropvi, order=(p, 0, q)).fit().aic] for p, q in orders],
+                        columns=["p", "q", "AIC"]).sort_values("AIC")
+save(arma_aic, "ARMA_order_selection", index=False)
+best_p, best_q = arma_aic.iloc[0][["p", "q"]].astype(int)
+arma_resid = ARIMA(ropvi, order=(best_p, 0, best_q)).fit().resid.rename("Residuals_eps_t")
+arma_resid.to_csv(OUT / "ROPVI_filtered_residuals.csv")
+
+
+# Step 16: ARCH-LM Test on the Filtered Residuals
+arch_lm = het_arch(arma_resid, nlags=4)
+save(pd.DataFrame([["LM", arch_lm[0], arch_lm[1]], ["F", arch_lm[2], arch_lm[3]]],
+                  columns=["Statistic", "Value", "p-value"]), "ARCH_LM_test", index=False)
+
+
+# Step 17: Engle-Ng Sign Bias Test on ROPVI
+baseline = arch_model(100 * arma_resid, vol="GARCH", p=1, q=1, rescale=False).fit(disp="off")
+en = engle_ng(baseline.resid, baseline.conditional_volatility)
+save(pd.DataFrame([[en.fvalue, en.f_pvalue]], columns=["F", "Joint p-value"]), "Engle_Ng_ROPVI", index=False)
+
+
+# Step 18: AR(1)-GARCH(1,1) Models of the Four ROPVI Series (Table A1 and Equation 10)
+fits, rows = {}, []
+for k in ropvi_pct:
+    for dist in ["normal", "t"]:
+        r = fits[k, dist] = fit_garch(ropvi_pct[k], dist)
+        P, S = r.params, r.std_err
+        ab = P["alpha[1]"] + P["beta[1]"]
+        V = r.param_cov.loc[["alpha[1]", "beta[1]"], ["alpha[1]", "beta[1]"]].values
+        row = {"Series": k, "Dist": dist}
+        for label, key in zip(["c", "phi", "omega", "alpha", "beta", "nu"],
+                              ["Const", P.index[1], "omega", "alpha[1]", "beta[1]", "nu"]):
+            row[label], row[label + " SE"] = P.get(key, np.nan), S.get(key, np.nan)
+            row[label + " p"] = r.pvalues.get(key, np.nan)
+        interior = ab < IGARCH_LIMIT
+        wald = (ab - 1) / np.sqrt(V.sum()) if interior else np.nan
+        row.update({"alpha+beta": ab, "Half-life": np.log(0.5) / np.log(ab) if interior else np.nan,
+                    "Wald z": wald, "Wald p": stats.norm.cdf(wald), "AIC": r.aic})
+        rows.append(row)
+save(pd.DataFrame(rows), "Table_A1_ROPVI_GARCH", index=False, digits=3)
+
+
+# Step 19: Error Distribution and Residual Checks
+normal, student = fits["Full", "normal"], fits["Full", "t"]
+lr = 2 * (student.loglikelihood - normal.loglikelihood)
+z_n, z_t = normal.std_resid.dropna(), student.std_resid.dropna()
+jb = stats.jarque_bera(z_n)
+checks = [["AIC, Normal", normal.aic, np.nan],
+          ["AIC, Student-t", student.aic, np.nan],
+          ["Likelihood ratio", lr, stats.chi2.sf(lr, 1)],
+          ["Excess kurtosis, Normal residuals", stats.kurtosis(z_n), np.nan],
+          ["Skewness, Normal residuals", stats.skew(z_n), np.nan],
+          ["Jarque-Bera, Normal residuals", jb.statistic, jb.pvalue]]
+for label, series in [["Ljung-Box(10), Student-t residuals", z_t],
+                      ["Ljung-Box(10), squared Student-t residuals", z_t ** 2]]:
+    lb = acorr_ljungbox(series, lags=[10])
+    checks.append([label, lb["lb_stat"].iloc[0], lb["lb_pvalue"].iloc[0]])
+lm = het_arch(z_t, nlags=5)
+checks.append(["ARCH-LM(5), Student-t residuals", lm[0], lm[1]])
+save(pd.DataFrame(checks, columns=["Statistic", "Value", "p-value"]), "ROPVI_model_checks", index=False)
+
+
+# Step 20: Seasonality
+all_series = {"Mean return": returns_pct.mean(axis=1), **{k: ropvi_pct[k] for k in ropvi_pct}}
+months = pd.get_dummies(returns.index.month, drop_first=True).astype(float).values
+
+
+def month_test(target, X):
+    fit = sm.OLS(target, X).fit(cov_type="HAC", cov_kwds={"maxlags": 4}, use_t=True)
+    R = np.zeros((11, X.shape[1]))
+    R[:, -11:] = np.eye(11)
+    test = fit.f_test(R)
+    return float(np.squeeze(test.fvalue)), float(test.pvalue)
+
+
+def ar1_parts(v):
+    X = np.column_stack([np.ones(len(v) - 1), v[:-1]])
+    b = np.linalg.lstsq(X, v[1:], rcond=None)[0]
+    return X, v[1:], v[1:] - X @ b
+
+
+rows = []
+for name, s in all_series.items():
+    v = s.values
+    X, target, e = ar1_parts(v)
+    f_mean, p_mean = month_test(target, np.column_stack([X, months[1:]]))
+    f_var, p_var = month_test(e ** 2, np.column_stack([np.ones(len(e)), months[1:]]))
+    adjusted = s - s.groupby(s.index.month).transform("mean") + s.mean()
+    r2 = 100 * (1 - ((adjusted - adjusted.mean()) ** 2).sum() / ((s - s.mean()) ** 2).sum())
+    before, after = het_arch(e, nlags=5), het_arch(ar1_parts(adjusted.values)[2], nlags=5)
+    persistence = [fit_garch(q, "t").params[["alpha[1]", "beta[1]"]].sum() for q in (s, adjusted)]
+    rows.append([name, f_mean, p_mean, f_var, p_var, r2, before[1], after[1], *persistence])
+save(pd.DataFrame(rows, columns=["Series", "F mean", "p mean", "F variance", "p variance", "Month R2 (%)",
+                                 "ARCH-LM p", "ARCH-LM p adjusted", "alpha+beta", "alpha+beta adjusted"]),
+     "Seasonality_tests", index=False)
+save(pd.DataFrame({k: s.groupby(s.index.month).mean() for k, s in all_series.items()}).rename_axis("Month"),
+     "Monthly_means", digits=2)
+
+
+# Step 21: AR(1)-GARCH(1,1) Models of the Eleven Markets (Table A3)
+rows, market_fits = [], {}
+for m in MARKETS:
+    r = market_fits[m] = fit_garch(returns_pct[m], "t")
+    row = {"Market": m}
+    for label, key in zip(["omega", "alpha", "beta", "nu"], ["omega", "alpha[1]", "beta[1]", "nu"]):
+        row[label], row[label + " SE"] = r.params[key], r.std_err[key]
+    row["alpha+beta"] = r.params["alpha[1]"] + r.params["beta[1]"]
+    rows.append(row)
+save(pd.DataFrame(rows), "Table_A3_market_GARCH", index=False, digits=3)
+std_resid = pd.DataFrame({m: r.std_resid for m, r in market_fits.items()}).dropna()
+std_resid.to_csv(OUT / "Market_standardised_residuals.csv")
+
+
+# Step 22: Engle-Ng Sign Bias Test for Each Market (Table C1)
+rows = []
+for m, r in market_fits.items():
+    en = engle_ng(r.resid.dropna(), r.conditional_volatility.dropna())
+    rows.append([m, *en.pvalues.iloc[1:], en.fvalue, en.f_pvalue])
+save(pd.DataFrame(rows, columns=["Market", "Sign bias p", "Negative size p", "Positive size p", "F", "Joint p"]),
+     "Table_C1_Engle_Ng_markets", index=False, digits=3)
+
+
+# Step 23: Volatility Co-Movement Network (Table 4)
+G_comove, centrality = comovement_network(std_resid)
+edges = pd.DataFrame([[a, b, d["weight"]] for a, b, d in G_comove.edges(data=True)],
+                     columns=["Market 1", "Market 2", "Correlation"]).sort_values("Correlation", ascending=False)
+save(edges, "Table_4_network_edges", index=False)
+print(f"Edges: {len(edges)}, mean weight: {edges['Correlation'].mean():.3f}")
+
+
+# Step 24: Eigenvector Centrality (Table 5)
+save(centrality.sort_values(ascending=False).to_frame("Centrality").rename_axis("Market"),
+     "Table_5_eigenvector_centrality")
+
+
+# Step 25: Eigenvector Centrality without a GARCH Model
+ar1_resid = pd.DataFrame({m: ar1_parts(returns_pct[m].values)[2] for m in MARKETS})
+save(comovement_network(ar1_resid)[1].sort_values(ascending=False).to_frame("Centrality").rename_axis("Market"),
+     "Centrality_without_GARCH")
+
+
+# Step 26: Granger Causality Network (Table 6)
+granger = granger_network(returns_pct)
+granger.to_csv(OUT / "Granger_110_tests.csv", index=False)
+degree_table = degrees(granger, MARKETS).sort_values(["Out", "In"], ascending=[False, True])
+save(degree_table.rename_axis("Market"), "Table_6_Granger_degrees")
+print(f"Significant links: {granger['Significant'].sum()} of {len(granger)} "
+      f"(unadjusted p < 0.05: {(granger['p'] < 0.05).sum()})")
+
+
+# Step 27: Granger Causality Network Plot (Figure 3)
 G = nx.DiGraph()
-for market in df_pvals.index:
-    clean_name = market.replace(" APMC", "")
-    G.add_node(clean_name)
-for target in df_pvals.columns:
-    for source in df_pvals.index:
-        p_val = df_pvals.loc[source, target]
-        if pd.notna(p_val) and p_val < 0.05:
-            clean_source = source.replace(" APMC", "")
-            clean_target = target.replace(" APMC", "")
-            G.add_edge(clean_source, clean_target)
-core_hubs = ["Jalpaiguri Sadar", "Belacoba", "Moynaguri", "Dhupguri"]
-transit_hubs = ["Alipurduar", "Falakata", "Mekhliganj"]
-node_colors = []
-for node in G.nodes():
-    if node in core_hubs:
-        node_colors.append('#d73027')  # Red for Exporters
-    elif node in transit_hubs:
-        node_colors.append('#fee090')  # Yellow for Transit
-    else:
-        node_colors.append('#4575b4')  # Blue for Price-Takers
-plt.figure(figsize=(12, 10))
-pos = nx.spring_layout(G, k=1.5, seed=42)  # Spring layout pushes highly connected nodes to the center
-nx.draw_networkx_nodes(G, pos, node_color=node_colors, edgecolors='black', node_size=2500, alpha=0.9)
-nx.draw_networkx_edges(G, pos, edge_color='gray', arrows=True, arrowsize=20, node_size=2500, alpha=0.6, connectionstyle="arc3,rad=0.1")
-nx.draw_networkx_labels(G, pos, font_size=9, font_weight='bold')
-import matplotlib.patches as mpatches
-red_patch = mpatches.Patch(color='#d73027', label='Primary Exporters')
-yellow_patch = mpatches.Patch(color='#fee090', label='Intermediate Hubs')
-blue_patch = mpatches.Patch(color='#4575b4', label='Price-Takers (Sinks)')
-plt.legend(handles=[red_patch, yellow_patch, blue_patch], loc='upper right', fontsize=12)
-plt.title('Directional Volatility Spillover Network (Granger Causality)', fontsize=16, fontweight='bold')
-plt.axis('off')
+G.add_nodes_from(MARKETS)
+G.add_edges_from(granger.loc[granger["Significant"], ["Source", "Target"]].values)
+palette = {"Exporters": "#d73027", "Intermediate": "#fee090", "Takers": "#4575b4"}
+fig = plt.figure(figsize=(12, 10))
+pos = nx.spring_layout(G, k=1.5, seed=42)
+nx.draw_networkx_nodes(G, pos, node_color=[palette[TIER_OF[n]] for n in G], edgecolors="black",
+                       node_size=2500, alpha=0.9)
+nx.draw_networkx_edges(G, pos, edge_color="gray", arrows=True, arrowsize=20, node_size=2500,
+                       alpha=0.6, connectionstyle="arc3,rad=0.1")
+nx.draw_networkx_labels(G, pos, font_size=9, font_weight="bold")
+plt.legend(handles=[mpatches.Patch(color=palette["Exporters"], label="Primary Exporters"),
+                    mpatches.Patch(color=palette["Intermediate"], label="Intermediate Hubs"),
+                    mpatches.Patch(color=palette["Takers"], label="Price-Takers (Sinks)")],
+           loc="upper right", fontsize=12)
+plt.title("Directional Volatility Spillover Network (Granger Causality)", fontsize=16, fontweight="bold")
+plt.axis("off")
 plt.tight_layout()
-plt.savefig('Figure_2_Spillover_Network.png', dpi=300)
-plt.close()
-print(" -> Saved as 'Figure_2_Spillover_Network.png'")
-print("\nSUCCESS: Both visualizations have been generated.")
+fig.savefig(OUT / "Figure3_Granger_network.png", dpi=300)
+plt.close(fig)
+
+
+# Step 28: Three-Tier Market Typology (Table 7)
+table_7 = degrees(granger, MARKETS)
+table_7.insert(0, "Centrality", centrality)
+table_7.insert(0, "Tier", pd.Series(TIER_OF))
+save(table_7.sort_values(["Tier", "Centrality"], ascending=[True, False]).rename_axis("Market"),
+     "Table_7_market_tiers")
+
+
+# Step 29: Number of Tiers (Silhouette Width)
+X = table_7[["Centrality", "Net"]].astype(float)
+X = (X - X.mean()) / X.std(ddof=0)
+tree = linkage(X.values, "ward")
+rows = []
+for n in (2, 3, 4):
+    label = fcluster(tree, n, "maxclust")
+    members = " | ".join(", ".join(X.index[label == i]) for i in np.unique(label))
+    rows.append([n, silhouette_score(X.values, label), members])
+save(pd.DataFrame(rows, columns=["Tiers", "Silhouette", "Members"]), "Number_of_tiers", index=False, digits=3)
+
+
+# Step 30: Networks without Imputed Values
+span = returns.index.union(returns.index - pd.Timedelta(weeks=1))
+imputed_price = missing[MARKETS].reindex(span, fill_value=True)
+imputed_return = (imputed_price | imputed_price.shift(1, fill_value=True)).loc[returns.index]
+clean_weeks = returns.index[~imputed_return.any(axis=1)]
+centrality_clean = comovement_network(std_resid.loc[std_resid.index.intersection(clean_weeks)])[1]
+
+
+def granger_clean(source, target):
+    valid = ~(imputed_return[source] | imputed_return[target])
+    D = pd.DataFrame({"y": returns_pct[target]})
+    keep = valid.copy()
+    for lag in range(1, GRANGER_LAG + 1):
+        D[f"y{lag}"] = returns_pct[target].shift(lag)
+        D[f"x{lag}"] = returns_pct[source].shift(lag)
+        keep &= valid.shift(lag, fill_value=False)
+    D = D[keep].dropna()
+    own = [f"y{lag}" for lag in range(1, GRANGER_LAG + 1)]
+    other = [f"x{lag}" for lag in range(1, GRANGER_LAG + 1)]
+    restricted = sm.OLS(D["y"], sm.add_constant(D[own])).fit()
+    return sm.OLS(D["y"], sm.add_constant(D[own + other])).fit().compare_f_test(restricted)[1]
+
+
+tests_clean = adjust([[s, t, granger_clean(s, t)] for s in MARKETS for t in MARKETS if s != t])
+table_clean = degrees(tests_clean, MARKETS)
+table_clean.insert(0, "Centrality", centrality_clean)
+table_clean.insert(0, "Tier", pd.Series(TIER_OF))
+save(table_clean.sort_values(["Tier", "Centrality"], ascending=[True, False]).rename_axis("Market"),
+     "Networks_without_imputed_values", digits=3)
+print(f"Weeks without imputation: {len(clean_weeks)}, significant links: {tests_clean['Significant'].sum()}")
+
+
+# Step 31: Networks by Sample Period and after Seasonal Adjustment
+samples = {"Weeks 1-216": returns_pct.iloc[:N_TRAIN],
+           "Monthly means removed": returns_pct - returns_pct.groupby(returns.index.month).transform("mean"),
+           "Before 23 April 2023": returns_pct[returns.index < BREAK_DATE],
+           "From 23 April 2023": returns_pct[returns.index >= BREAK_DATE]}
+tables = {}
+for name, x in samples.items():
+    tables[name], links = network_table(x)
+    print(f"\n{name}: {len(x)} weeks, {links} significant links")
+save(pd.concat(tables, names=["Sample", "Market"]), "Networks_by_sample", digits=3)
+
+
+# Step 32: Out-of-Sample Forecasts and Benchmarks (Table 8)
+rows, forecasts = [], {}
+for k in ropvi_pct:
+    y = ropvi_pct[k]
+    actual = y.iloc[N_TRAIN:].values
+    forecasts[k] = {"Normal GARCH": fixed_forecast(y, "normal")[0],
+                    "Student-t GARCH": fixed_forecast(y, "t")[0],
+                    "Historical mean": y.expanding().mean().shift(1).iloc[N_TRAIN:].values,
+                    "Random walk": y.shift(1).iloc[N_TRAIN:].values}
+    errors = {name: actual - f for name, f in forecasts[k].items()}
+    for name, e in errors.items():
+        dm_hm = dm_hln(e, errors["Historical mean"]) if name != "Historical mean" else (np.nan, np.nan)
+        dm_nt = dm_hln(e, errors["Student-t GARCH"]) if name == "Normal GARCH" else (np.nan, np.nan)
+        rows.append([k, name, rmse(e), np.mean(np.abs(e)), rmse(e) / actual.mean(),
+                     rmse(e) / actual.std(ddof=1), *dm_hm, *dm_nt])
+save(pd.DataFrame(rows, columns=["Series", "Forecast", "RMSE", "MAE", "RMSE/mean", "RMSE/SD", "DM vs HM",
+                                 "p vs HM", "DM N vs t", "p N vs t"]), "Table_8_forecasts", index=False, digits=3)
+
+
+# Step 33: Persistence in the Estimation Weeks
+rows = [[k, dist, fit_garch(ropvi_pct[k], dist, last_obs=N_TRAIN).params[["alpha[1]", "beta[1]"]].sum()]
+        for k in ropvi_pct for dist in ["normal", "t"]]
+save(pd.DataFrame(rows, columns=["Series", "Dist", "alpha+beta"]), "Persistence_weeks_1_216", index=False)
+
+
+# Step 34: Conditional Mean Forecast Check
+rows = []
+for k in ropvi_pct:
+    actual = ropvi_pct[k].iloc[N_TRAIN:].values
+    e_hm = actual - forecasts[k]["Historical mean"]
+    for dist in ["normal", "t"]:
+        e = actual - fixed_forecast(ropvi_pct[k], dist)[1]
+        rows.append([k, dist, rmse(e), rmse(e_hm), *dm_hln(e, e_hm)])
+save(pd.DataFrame(rows, columns=["Series", "Dist", "RMSE", "RMSE HM", "DM vs HM", "p"]),
+     "Conditional_mean_forecasts", index=False, digits=3)
+
+
+# Step 35: Forecast Plot by Tier (Figure 4)
+titles = {"Full": "ROPVI-Full (All Markets)", "Exporters": "ROPVI-Exporters (Primary Hubs)",
+          "Intermediate": "ROPVI-Intermediate (Transit Hubs)", "Takers": "ROPVI-Takers (Peripheral Sinks)"}
+fig, axes = plt.subplots(2, 2, figsize=(14, 10))
+for ax, k in zip(axes.flat, titles):
+    actual = ropvi_pct[k].iloc[N_TRAIN:]
+    ax.plot(actual.index, actual, color="black", linewidth=1.4, alpha=0.75, label="Realised ROPVI")
+    ax.plot(actual.index, forecasts[k]["Normal GARCH"], color="#1f77b4", linestyle="--", linewidth=2.2,
+            label="Normal forecast")
+    ax.plot(actual.index, forecasts[k]["Student-t GARCH"], color="#d62728", linestyle=":", linewidth=2.6,
+            label="Student-t forecast")
+    ax.set_title(titles[k], fontsize=16, fontweight="bold")
+    ax.set_ylabel("ROPVI (per cent)", fontsize=15)
+    ax.set_ylim(bottom=0)
+    ax.xaxis.set_major_locator(mdates.MonthLocator(interval=3))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %Y"))
+    ax.tick_params(labelsize=14)
+    ax.grid(True, linestyle="--", alpha=0.5)
+handles, labels = axes[0, 0].get_legend_handles_labels()
+fig.legend(handles, labels, loc="upper center", ncol=3, fontsize=16, frameon=False)
+fig.tight_layout(rect=[0, 0, 1, 0.95])
+fig.savefig(OUT / "Figure4_forecasts.png", dpi=300)
+plt.close(fig)
+
+
+# Step 36: Parameter Stability in Rolling Windows (Table A2)
+rows = []
+for k in ropvi_pct:
+    for dist in ["normal", "t"]:
+        for w in range(len(ropvi_pct) - N_TRAIN):
+            P = fit_garch(ropvi_pct[k].iloc[w:w + N_TRAIN], dist).params
+            rows.append([k, dist, w + 1, P["alpha[1]"], P["beta[1]"], P["alpha[1]"] + P["beta[1]"],
+                         P.get("nu", np.nan)])
+rolling = pd.DataFrame(rows, columns=["Series", "Dist", "Window", "alpha", "beta", "alpha+beta", "nu"])
+rolling.to_csv(OUT / "Rolling_window_parameters.csv", index=False)
+table_a2 = rolling.groupby(["Series", "Dist"], sort=False)[["alpha", "beta", "alpha+beta", "nu"]].agg(["mean", "std"])
+table_a2.columns = [f"{a} {b}" for a, b in table_a2.columns]
+save(table_a2.reset_index(), "Table_A2_rolling_windows", index=False, digits=3)
+
+
+# Step 37: Forecasts with and without Tiers
+rows = []
+for dist in ["normal", "t"]:
+    full = fixed_forecast(ropvi_pct["Full"], dist)[0]
+    for k in TIERS:
+        train_mean = ropvi_pct.iloc[:N_TRAIN].mean()
+        actual = ropvi_pct[k].iloc[N_TRAIN:].values
+        e_tier = actual - fixed_forecast(ropvi_pct[k], dist)[0]
+        e_full = actual - full * train_mean[k] / train_mean["Full"]
+        rows.append([k, dist, rmse(e_tier), rmse(e_full), *dm_hln(e_tier, e_full)])
+save(pd.DataFrame(rows, columns=["Tier", "Dist", "RMSE tier model", "RMSE rescaled Full model", "DM", "p"]),
+     "Forecasts_with_and_without_tiers", index=False, digits=3)
+
+
+# Step 38: Sampling Error of the ROPVI Indices
+rows = []
+for k, members in GROUPS.items():
+    n = len(members)
+    c4 = np.sqrt(2 / (n - 1)) * np.exp(gammaln(n / 2) - gammaln((n - 1) / 2))
+    y = ropvi_pct[k].values
+    hac = sm.OLS(y, np.ones(len(y))).fit(cov_type="HAC", cov_kwds={"maxlags": 4})
+    rows.append([k, n, n - 1, 100 * np.sqrt(1 - c4 ** 2) / c4, y.mean(), hac.bse[0]])
+save(pd.DataFrame(rows, columns=["Series", "Markets", "df", "Weekly relative SE (%)", "Mean", "SE of mean"]),
+     "Sampling_error", index=False, digits=2)
+
+
+# Step 39: Structural Breaks
+rng = np.random.default_rng(SEED)
+
+
+def projections(X):
+    n = len(X)
+    basis = lambda M: np.linalg.qr(M)[0]
+    points = range(int(np.ceil(TRIM * n)), int(np.floor((1 - TRIM) * n)) + 1)
+    return list(points), basis(X), [(basis(X[:k]), basis(X[k:])) for k in points]
+
+
+def sup_f(Y, X, P):
+    points, Q, splits = P
+    n, p = X.shape
+    total = (Y ** 2).sum(0)
+    rss0 = total - ((Q.T @ Y) ** 2).sum(0)
+    F = []
+    for k, (Q1, Q2) in zip(points, splits):
+        rss1 = total - ((Q1.T @ Y[:k]) ** 2).sum(0) - ((Q2.T @ Y[k:]) ** 2).sum(0)
+        F.append(((rss0 - rss1) / p) / (rss1 / (n - 2 * p)))
+    F = np.array(F)
+    return F.max(0), F.argmax(0)
+
+
+def break_test(target, X):
+    P = projections(X)
+    e = target - X @ np.linalg.lstsq(X, target, rcond=None)[0]
+    f, i = sup_f(target[:, None], X, P)
+    boot = sup_f(e[:, None] * rng.standard_normal((len(target), BOOTSTRAP)), X, P)[0]
+    return f[0], (1 + (boot >= f[0]).sum()) / (BOOTSTRAP + 1), P[0][i[0]]
+
+
+rows = []
+for name, s in all_series.items():
+    v, dates = s.values, s.index[1:]
+    X, target, e = ar1_parts(v)
+    f, p, k = break_test(target, X)
+    f_var, p_var, k_var = break_test(e ** 2, np.ones((len(e), 1)))
+    rows.append([name, f, p, dates[k].date(), v[:k + 1].mean(), v[k + 1:].mean(), f_var, p_var, dates[k_var].date()])
+save(pd.DataFrame(rows, columns=["Series", "sup-F", "p", "Break date", "Mean before", "Mean after",
+                                 "sup-F variance", "p variance", "Variance break date"]),
+     "Structural_breaks", index=False, digits=3)

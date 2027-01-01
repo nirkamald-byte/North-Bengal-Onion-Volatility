@@ -1,0 +1,45 @@
+Sample,Market,Tier,Centrality,Out,In,Net
+Weeks 1-216,Belacoba,Exporters,0.38604649756797876,6,3,3
+Weeks 1-216,Moynaguri,Exporters,0.3848988696626554,5,3,2
+Weeks 1-216,Jalpaiguri Sadar,Exporters,0.3833232064104722,5,4,1
+Weeks 1-216,Dhupguri,Exporters,0.38059784978888206,6,3,3
+Weeks 1-216,Falakata,Intermediate,0.2723013139163521,9,3,6
+Weeks 1-216,Siliguri,Takers,0.24714214354541578,1,10,-9
+Weeks 1-216,Pundibari,Takers,0.24399167739618946,3,8,-5
+Weeks 1-216,Alipurduar,Intermediate,0.24339804147302022,10,1,9
+Weeks 1-216,Dinhata,Takers,0.2394742357767015,4,8,-4
+Weeks 1-216,Karsiyang(Matigara),Takers,0.23236554772071957,1,9,-8
+Weeks 1-216,Mekhliganj,Intermediate,0.21374309517383852,10,8,2
+Monthly means removed,Belacoba,Exporters,0.38870641877661344,5,3,2
+Monthly means removed,Moynaguri,Exporters,0.388369743307062,5,3,2
+Monthly means removed,Jalpaiguri Sadar,Exporters,0.38676646359230205,5,2,3
+Monthly means removed,Dhupguri,Exporters,0.3831438864063916,7,2,5
+Monthly means removed,Falakata,Intermediate,0.2701271841691732,9,2,7
+Monthly means removed,Alipurduar,Intermediate,0.2523117959830505,10,2,8
+Monthly means removed,Siliguri,Takers,0.2502838237960731,2,9,-7
+Monthly means removed,Dinhata,Takers,0.23179196016864292,4,9,-5
+Monthly means removed,Karsiyang(Matigara),Takers,0.22410001032704768,2,9,-7
+Monthly means removed,Pundibari,Takers,0.22389664571549647,2,10,-8
+Monthly means removed,Mekhliganj,Intermediate,0.2198607777021166,7,7,0
+Before 23 April 2023,Belacoba,Exporters,0.4136777287347432,2,2,0
+Before 23 April 2023,Dhupguri,Exporters,0.4111308860764882,2,2,0
+Before 23 April 2023,Jalpaiguri Sadar,Exporters,0.40645538744276255,2,2,0
+Before 23 April 2023,Moynaguri,Exporters,0.40528696853916557,2,2,0
+Before 23 April 2023,Falakata,Intermediate,0.25154853595664955,8,1,7
+Before 23 April 2023,Dinhata,Takers,0.24692674996851685,3,8,-5
+Before 23 April 2023,Alipurduar,Intermediate,0.2237573742846595,9,0,9
+Before 23 April 2023,Pundibari,Takers,0.22182968156417857,3,7,-4
+Before 23 April 2023,Karsiyang(Matigara),Takers,0.20405414168448396,0,0,0
+Before 23 April 2023,Mekhliganj,Intermediate,0.18681473797823347,2,4,-2
+Before 23 April 2023,Siliguri,Takers,0.17411354739900967,0,5,-5
+From 23 April 2023,Jalpaiguri Sadar,Exporters,0.3634857959674094,6,4,2
+From 23 April 2023,Dhupguri,Exporters,0.3615012199715668,6,2,4
+From 23 April 2023,Moynaguri,Exporters,0.36082171306251587,5,3,2
+From 23 April 2023,Belacoba,Exporters,0.35793853492818345,7,5,2
+From 23 April 2023,Falakata,Intermediate,0.2901805654358356,9,1,8
+From 23 April 2023,Alipurduar,Intermediate,0.278558324157675,9,2,7
+From 23 April 2023,Dinhata,Takers,0.26593417030220506,3,8,-5
+From 23 April 2023,Siliguri,Takers,0.25857833850223905,3,8,-5
+From 23 April 2023,Mekhliganj,Intermediate,0.25801767065456416,9,7,2
+From 23 April 2023,Pundibari,Takers,0.24086398293679873,0,10,-10
+From 23 April 2023,Karsiyang(Matigara),Takers,0.23433058581377073,2,9,-7
